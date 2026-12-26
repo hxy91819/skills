@@ -1,8 +1,8 @@
 ## What it does
 
-`setup-matt-pocock-skills` answers three questions about one repo: where issues live, what the triage labels are called, and where the domain docs sit. It records the answers as markdown files under `docs/agents/`.
+`setup-matt-pocock-skills` configures a repo's issue tracker, triage labels, and domain docs under `docs/agents/`. Before launch, it also records the project's stage and one sentence to help agents judge when backward compatibility matters.
 
-Those files are the only thing that varies between repos. The skills themselves are identical everywhere. They read `docs/agents/issue-tracker.md` at run time and do what it says. That is why the set is not tied to GitHub, and why you never edit a skill file to point it at another tracker. Invoking it with "link the skills to a custom issue tracker" works with anything you can connect to programmatically, with no changes to the skills.
+The skills read `docs/agents/issue-tracker.md` at run time. You can point them at any tracker you can connect to programmatically without editing the skills themselves.
 
 It is a prompt-driven skill, not a deterministic script. It reads your `git remote`, `CLAUDE.md` and `GLOSSARY.md`, proposes what it found, and waits for you to confirm before it writes anything.
 
@@ -22,18 +22,20 @@ It writes into the repo you run it in:
 | `domain.md` | `docs/agents/` |
 | `triage-labels.md` | `docs/agents/`, only when the `triage` skill is installed |
 | An `## Agent skills` block | whichever of `CLAUDE.md` or `AGENTS.md` already exists |
+| Project stage and one compatibility hint | the same root file, only before launch |
 
 You commit all of it as markdown. There is no user-level or global mode. The config lives in the repo, so every repo gets its own copy.
 
-## The three decisions
+## Setup decisions
 
-It starts each section with the recommended answer, and skips any question its exploration already answered. Most runs need only two confirmations.
+Setup asks one question about the project stage. The answer guides how agents handle breaking changes later.
 
 | Decision | What it proposes | When it asks |
 | --- | --- | --- |
-| **Issue tracker** | the one matching your `git remote` | always, because this is the one real choice |
+| **Project stage** | proof of concept, development, internal testing, or live with production users | once per setup |
+| **Issue tracker** | the one matching your `git remote` | always |
 | **Triage labels** | keep the five canonical names (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) | only if the `triage` skill is installed |
-| **Domain docs** | single-context: one `GLOSSARY.md` plus `docs/adr/` at the root | only if it spots monorepo signals, and then it offers a multi-context `GLOSSARY-MAP.md` |
+| **Domain docs** | single-context: one `GLOSSARY.md` plus `docs/adr/` at the root | only if it finds several bounded contexts, and then it offers a multi-context `GLOSSARY-MAP.md` |
 
 The tracker options:
 
@@ -54,6 +56,16 @@ Local markdown is a full option, not a fallback. The skill supports a solo proje
 "Other" is a full option too. It is how Jira, Linear, Azure DevOps and Beads all work. You describe the workflow, the skill records your prose in `docs/agents/issue-tracker.md`, and the downstream skills follow the prose. Users have already built this: a Jira-over-[MCP](https://www.aihero.dev/ai-coding-dictionary/mcp) variant, a Gitea CLI shaped like `gh`, a hand-built local dashboard.
 
 ## Common questions
+
+**How does the stage affect a change?**
+
+Suppose you rename a field. In a proof of concept, the agent can rename it directly. During development, it can update the callers at the same time. Neither stage needs a separate compatibility check with you.
+
+During internal testing, the agent should still recommend a breaking change when it simplifies the design. Before making it, the agent explains what would break and waits for the developer's approval. For example, if testers need their saved data, the agent might propose a one-time migration.
+
+**What changes after launch?**
+
+Setup adds no stage or compatibility text to a live project. If a previous run wrote a hint, setup points it out so your team can remove it by hand.
 
 **Do I have to use GitHub?**
 
@@ -85,6 +97,7 @@ One long-standing complaint says yes, in these words: *"having a skill to set up
 
 ## It's working if
 
+- A pre-launch repo has one stage and one matching hint. A live repo gets no new stage or compatibility text.
 - `docs/agents/issue-tracker.md` and `docs/agents/domain.md` exist, plus `triage-labels.md` if `triage` is installed.
 - An `## Agent skills` section appears in the instruction file your harness reads, with a one-line summary pointing at each of those files.
 - The tracker it proposed matches the remote you use, and the label strings match labels that exist in your tracker.
